@@ -63,9 +63,10 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
         acc.impressoes += item.impressions;
         acc.cliques += item.clicks;
         acc.views += item.videoViews;
+        acc.completas += item.videoCompletions;
         return acc;
       },
-      { realizado: 0, impressoes: 0, cliques: 0, views: 0 }
+      { realizado: 0, impressoes: 0, cliques: 0, views: 0, completas: 0 }
     );
   }, [campaignData]);
 
@@ -93,16 +94,17 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
     });
 
     // Realizado agrupado por veículo canônico (único) + tipo de compra.
-    const realizadoGrouped = new Map<string, { realizado: number; cliques: number; impressoes: number; views: number }>();
+    const realizadoGrouped = new Map<string, { realizado: number; cliques: number; impressoes: number; views: number; completas: number }>();
     campaignData.forEach(item => {
       const tipo = item.tipoDeCompra.toUpperCase();
       canonicalVehicles(item.veiculo).forEach(vk => {
         const key = `${vk}|${tipo}`;
-        const e = realizadoGrouped.get(key) ?? { realizado: 0, cliques: 0, impressoes: 0, views: 0 };
+        const e = realizadoGrouped.get(key) ?? { realizado: 0, cliques: 0, impressoes: 0, views: 0, completas: 0 };
         e.realizado += item.realInvestment || item.cost;
         e.cliques += item.clicks;
         e.impressoes += item.impressions;
         e.views += item.videoViews;
+        e.completas += item.videoCompletions;
         realizadoGrouped.set(key, e);
       });
     });
@@ -116,6 +118,7 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
       impressoesRealizadas: number;
       cliquesRealizados: number;
       viewsRealizados: number;
+      completasRealizadas: number;
       matchedByVehicle: boolean;
     }> = [];
 
@@ -125,7 +128,7 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
 
       // Soma o realizado de todos os veículos canônicos cobertos pelo contratado
       // e que tenham o mesmo tipo de compra (ex.: "Fb Ig" → Facebook + Instagram).
-      let realizado = 0, cliques = 0, impressoes = 0, views = 0;
+      let realizado = 0, cliques = 0, impressoes = 0, views = 0, completas = 0;
       let matchedByVehicle = false;
       veiculosCanonicos.forEach(vk => {
         const m = realizadoGrouped.get(`${vk}|${tipoKey}`);
@@ -135,6 +138,7 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
           cliques += m.cliques;
           impressoes += m.impressoes;
           views += m.views;
+          completas += m.completas;
         }
       });
 
@@ -144,6 +148,7 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
         cliques = totaisRealizados.cliques;
         impressoes = totaisRealizados.impressoes;
         views = totaisRealizados.views;
+        completas = totaisRealizados.completas;
       }
 
       resultado.push({
@@ -155,6 +160,7 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
         impressoesRealizadas: impressoes,
         cliquesRealizados: cliques,
         viewsRealizados: views,
+        completasRealizadas: completas,
         matchedByVehicle,
       });
     });
@@ -285,16 +291,20 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
             <p className="text-xs font-medium text-gray-500 mb-3">Detalhamento por Veículo</p>
             <div className="space-y-4">
               {veiculacaoPorVeiculoTipo.map((item, index) => {
-                const isCPM = item.tipoDeCompra.toUpperCase().includes('CPM');
-                const isCPC = item.tipoDeCompra.toUpperCase().includes('CPC');
-                const isCPV = item.tipoDeCompra.toUpperCase().includes('CPV');
+                const tipo = item.tipoDeCompra.toUpperCase();
+                // CPCV (custo por view completa) é medido em Views 100%; precisa ser testado
+                // antes de CPC, já que "CPCV" contém "CPC"
+                const isCPCV = tipo.includes('CPCV');
+                const isCPM = tipo.includes('CPM');
+                const isCPC = !isCPCV && tipo.includes('CPC');
+                const isCPV = tipo.includes('CPV');
                 const pacingPrevisto = item.previsto * (pacingExpected?.percentElapsed ?? 1);
                 const investOk = item.realizado >= pacingPrevisto;
 
-                const volumeLabel = isCPM ? 'Impressões' : isCPC ? 'Cliques' : isCPV ? 'Views' : '';
-                const volumeBadge = isCPM ? 'Impr.' : isCPC ? 'Cliques' : 'Views';
-                const hasVolume = isCPM || isCPC || isCPV;
-                const volumeRealizado = isCPM ? item.impressoesRealizadas : isCPC ? item.cliquesRealizados : isCPV ? item.viewsRealizados : 0;
+                const volumeLabel = isCPCV ? 'Views 100%' : isCPM ? 'Impressões' : isCPC ? 'Cliques' : isCPV ? 'Views' : '';
+                const volumeBadge = isCPCV ? 'Views 100%' : isCPM ? 'Impr.' : isCPC ? 'Cliques' : 'Views';
+                const hasVolume = isCPCV || isCPM || isCPC || isCPV;
+                const volumeRealizado = isCPCV ? item.completasRealizadas : isCPM ? item.impressoesRealizadas : isCPC ? item.cliquesRealizados : isCPV ? item.viewsRealizados : 0;
                 const volumePacingPrevisto = item.quantidade * (pacingExpected?.percentElapsed ?? 1);
                 const volumePercent = item.quantidade > 0 ? Math.min((volumeRealizado / item.quantidade) * 100, 100) : 0;
                 const volumePacingPercent = item.quantidade > 0 ? Math.min((volumePacingPrevisto / item.quantidade) * 100, 100) : 0;
@@ -373,6 +383,11 @@ const PIInfoCard = ({ numeroPi, campaignData = [], defaultExpanded = false }: PI
                         {isCPC && item.realizado > 0 && item.cliquesRealizados > 0 && (
                           <p className="text-xs text-gray-500 mt-1">
                             CPC Real: {fmt(item.realizado / item.cliquesRealizados)}
+                          </p>
+                        )}
+                        {isCPCV && item.realizado > 0 && item.completasRealizadas > 0 && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            CPCV Real: {fmt(item.realizado / item.completasRealizadas)}
                           </p>
                         )}
                         {isCPV && item.realizado > 0 && item.viewsRealizados > 0 && (

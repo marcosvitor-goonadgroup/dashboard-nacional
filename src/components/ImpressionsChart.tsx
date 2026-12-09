@@ -12,19 +12,25 @@ interface ImpressionsChartProps {
   showComparison?: boolean;
   maxAvailableDate?: Date; // Data máxima disponível nos dados
   sevenDaysAgoFromMaxDate?: Date; // 7 dias atrás a partir da data máxima
+  // Compra por view completa (CPCV): o gráfico mostra apenas Views 100% por data
+  completeViewMode?: boolean;
 }
 
-type MetricType = 'impressoes' | 'cliques' | 'views' | 'engajamento' | 'ctr' | 'vtr' | 'taxaEngajamento';
+type MetricType = 'impressoes' | 'cliques' | 'views' | 'videoCompletions' | 'engajamento' | 'ctr' | 'vtr' | 'taxaEngajamento';
 
 const metricOptions = [
   { value: 'impressoes', label: 'Impressões', type: 'count', color: '#0ea5e9' },
   { value: 'cliques', label: 'Cliques', type: 'count', color: '#8b5cf6' },
   { value: 'views', label: 'Views', type: 'count', color: '#10b981' },
+  { value: 'videoCompletions', label: 'Views 100%', type: 'count', color: '#0d9488' },
   { value: 'engajamento', label: 'Engajamento', type: 'count', color: '#f59e0b' },
   { value: 'ctr', label: 'CTR', type: 'percentage', color: '#ef4444' },
   { value: 'vtr', label: 'VTR', type: 'percentage', color: '#ec4899' },
   { value: 'taxaEngajamento', label: 'Taxa Engajamento', type: 'percentage', color: '#6366f1' }
 ];
+
+// No modo CPCV não há impressões nem cliques: só Views 100% faz sentido
+const completeViewMetricOptions = metricOptions.filter(o => o.value === 'videoCompletions');
 
 const ImpressionsChart = ({
   data,
@@ -33,9 +39,14 @@ const ImpressionsChart = ({
   comparisonMode = 'benchmark',
   showComparison = false,
   maxAvailableDate: propMaxAvailableDate,
-  sevenDaysAgoFromMaxDate: propSevenDaysAgoFromMaxDate
+  sevenDaysAgoFromMaxDate: propSevenDaysAgoFromMaxDate,
+  completeViewMode = false
 }: ImpressionsChartProps) => {
-  const [selectedMetrics, setSelectedMetrics] = useState<MetricType[]>(['impressoes']);
+  const availableMetricOptions = completeViewMode ? completeViewMetricOptions : metricOptions;
+  const [userSelectedMetrics, setSelectedMetrics] = useState<MetricType[]>(['impressoes']);
+  // Os dados chegam depois do primeiro render, então o modo CPCV é aplicado na exibição,
+  // e não no estado inicial
+  const selectedMetrics: MetricType[] = completeViewMode ? ['videoCompletions'] : userSelectedMetrics;
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Usa a data máxima disponível passada como prop, ou calcula localmente como fallback
@@ -90,6 +101,7 @@ const ImpressionsChart = ({
         investimento,
         cliques,
         views,
+        videoCompletions,
         engajamento,
         cpm: totalImpressions > 0 ? (investimento / totalImpressions) * 1000 : 0,
         cpc: cliques > 0 ? investimento / cliques : 0,
@@ -153,6 +165,7 @@ const ImpressionsChart = ({
         impressoes_anterior: item.impressoes,
         cliques_anterior: item.cliques,
         views_anterior: item.views,
+        videoCompletions_anterior: item.videoCompletions,
         engajamento_anterior: item.engajamento,
         ctr_anterior: item.ctr,
         vtr_anterior: item.vtr,
@@ -161,6 +174,7 @@ const ImpressionsChart = ({
         impressoes: undefined,
         cliques: undefined,
         views: undefined,
+        videoCompletions: undefined,
         engajamento: undefined,
         ctr: undefined,
         vtr: undefined,
@@ -174,6 +188,7 @@ const ImpressionsChart = ({
         impressoes: item.impressoes,
         cliques: item.cliques,
         views: item.views,
+        videoCompletions: item.videoCompletions,
         engajamento: item.engajamento,
         ctr: item.ctr,
         vtr: item.vtr,
@@ -183,6 +198,7 @@ const ImpressionsChart = ({
         impressoes_anterior: undefined,
         cliques_anterior: undefined,
         views_anterior: undefined,
+        videoCompletions_anterior: undefined,
         engajamento_anterior: undefined,
         ctr_anterior: undefined,
         vtr_anterior: undefined,
@@ -278,6 +294,7 @@ const ImpressionsChart = ({
           </h2>
 
           {/* Botão dropdown para seleção de métricas */}
+          {availableMetricOptions.length > 1 && (
           <div className="relative">
             <button
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -305,7 +322,7 @@ const ImpressionsChart = ({
                   <div className="p-4">
                     <p className="text-sm font-medium text-gray-700 mb-3">Selecione as métricas:</p>
                     <div className="space-y-2 max-h-80 overflow-y-auto">
-                      {metricOptions.map(option => (
+                      {availableMetricOptions.map(option => (
                         <label
                           key={option.value}
                           className={`flex items-center gap-2 px-3 py-2 border rounded-lg cursor-pointer transition-colors ${
@@ -335,6 +352,7 @@ const ImpressionsChart = ({
               </>
             )}
           </div>
+          )}
         </div>
 
         {/* Aviso quando não há dados do período anterior */}
@@ -431,6 +449,7 @@ const ImpressionsChart = ({
                   type="monotone"
                   dataKey={metric}
                   stroke="none"
+                  legendType="none"
                   fill={`url(#gradient-${metric})`}
                   isAnimationActive={true}
                   animationDuration={300}
@@ -454,6 +473,7 @@ const ImpressionsChart = ({
                   type="monotone"
                   dataKey={`${metric}_anterior`}
                   stroke="none"
+                  legendType="none"
                   fill={`url(#gradient-${metric}-anterior)`}
                   isAnimationActive={true}
                   animationDuration={300}

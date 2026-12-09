@@ -15,6 +15,9 @@ interface BigNumbersProps {
   comparisonMode?: 'benchmark' | 'previous';
   previousPeriodMetrics?: CampaignMetrics | null;
   selectedPI?: string | null;
+  // Compra por view completa (CPCV): mostra Investimento, Views 100% e CPCV no lugar
+  // de impressões, cliques e engajamento, que não existem nesse tipo de compra.
+  completeViewMode?: boolean;
 }
 
 const formatNumber = (num: number): string => {
@@ -41,7 +44,8 @@ const BigNumbers = ({
   generalBenchmarks,
   comparisonMode = 'benchmark',
   previousPeriodMetrics,
-  selectedPI
+  selectedPI,
+  completeViewMode = false
 }: BigNumbersProps) => {
   // Detecta se há filtros ativos
   const hasActiveFilters = () => {
@@ -100,6 +104,67 @@ const BigNumbers = ({
   const displayInvestment = metrics.investimentoReal && metrics.investimentoReal > 0
     ? metrics.investimentoReal
     : metrics.investimento;
+
+  if (completeViewMode) {
+    const showPrevious = comparisonMode === 'previous' && showComparison && !!previousPeriodMetrics;
+    const cards: Array<{
+      label: string;
+      value: number;
+      previous: number | null;
+      formatter: (n: number) => string;
+      color: string;
+    }> = [
+      {
+        label: 'Investimento',
+        value: displayInvestment,
+        previous: previousPeriodMetrics?.investimento ?? 0,
+        formatter: formatCurrency,
+        color: 'text-blue-900'
+      },
+      {
+        label: 'Views 100%',
+        value: metrics.videoCompletions ?? 0,
+        previous: previousPeriodMetrics?.videoCompletions ?? 0,
+        formatter: (n: number) => new Intl.NumberFormat('pt-BR').format(Math.round(n)),
+        color: 'text-blue-600'
+      },
+      {
+        label: 'CPCV',
+        value: metrics.cpcv ?? 0,
+        // Sem comparação: o indicador trata "maior" como melhor, o que se inverte num custo
+        previous: null,
+        formatter: formatCurrency,
+        color: 'text-blue-500'
+      }
+    ];
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        {cards.map(card => (
+          <div key={card.label} className="bg-white rounded-lg border border-gray-200 p-3 sm:p-4">
+            <p className="text-[10px] sm:text-xs font-medium text-gray-500 mb-1">
+              {card.label}
+            </p>
+            <p className={`text-base sm:text-2xl font-bold ${card.color} leading-tight`}>
+              <AnimatedNumber value={card.value} formatter={card.formatter} duration={2000} />
+            </p>
+            {showPrevious && card.previous !== null && (
+              <div className="mt-2">
+                <BenchmarkIndicator
+                  value={card.value}
+                  benchmark={card.previous}
+                  format="number"
+                  showComparison={true}
+                  hidePercentageDiff={false}
+                  compactMode={true}
+                />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">

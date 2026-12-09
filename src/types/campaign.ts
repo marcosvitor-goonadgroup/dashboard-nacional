@@ -69,6 +69,8 @@ export interface CampaignMetrics {
   ctr: number;
   vtr: number;
   taxaEngajamento: number;
+  videoCompletions?: number; // Views 100%
+  cpcv?: number; // Custo por view completa (investimento / views 100%)
 }
 
 export interface CampaignSummary {

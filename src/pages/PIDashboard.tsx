@@ -156,6 +156,8 @@ const PIDashboardContent = ({ clientSlug, campaignSlug, piSlug }: PIDashboardPro
       ctr: totalImp > 0 ? (totalClk / totalImp) * 100 : 0,
       vtr: totalImp > 0 ? (totalVidC / totalImp) * 100 : 0,
       taxaEngajamento: totalImp > 0 ? (totalEng / totalImp) * 100 : 0,
+      videoCompletions: totalVidC,
+      cpcv: totalVidC > 0 ? totalInv / totalVidC : 0,
     };
   }, [piData, periodFilter, maxAvailableDate, sevenDaysAgoFromMaxDate]);
 
@@ -177,8 +179,17 @@ const PIDashboardContent = ({ clientSlug, campaignSlug, piSlug }: PIDashboardPro
       ctr: totalImp > 0 ? (totalClk / totalImp) * 100 : 0,
       vtr: totalImp > 0 ? (totalVidC / totalImp) * 100 : 0,
       taxaEngajamento: totalImp > 0 ? (totalEng / totalImp) * 100 : 0,
+      videoCompletions: totalVidC,
+      cpcv: totalVidC > 0 ? totalInv / totalVidC : 0,
     };
   }, [displayData]);
+
+  // PI comprado por view completa (CPCV): não há impressões nem cliques, a entrega é
+  // medida em Views 100%. Nesse caso os big numbers e o gráfico mudam para essa métrica.
+  const isCompleteViewPI = useMemo(
+    () => piData.length > 0 && piData.every(d => d.tipoDeCompra.trim().toUpperCase() === 'CPCV'),
+    [piData]
+  );
 
   if (loading) {
     return (
@@ -263,6 +274,7 @@ const PIDashboardContent = ({ clientSlug, campaignSlug, piSlug }: PIDashboardPro
                 comparisonMode={comparisonMode}
                 previousPeriodMetrics={previousPeriodMetrics}
                 selectedPI={piSlug}
+                completeViewMode={isCompleteViewPI}
               />
             </div>
 
@@ -281,6 +293,7 @@ const PIDashboardContent = ({ clientSlug, campaignSlug, piSlug }: PIDashboardPro
                 showComparison={periodFilter === '7days'}
                 maxAvailableDate={maxAvailableDate}
                 sevenDaysAgoFromMaxDate={sevenDaysAgoFromMaxDate}
+                completeViewMode={isCompleteViewPI}
               />
             </div>
 
